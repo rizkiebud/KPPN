@@ -3,63 +3,97 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Certificate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class CertificateController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        //
+        $certificates = Certificate::latest()->paginate(10);
+        return view('admin.certificates.index', compact('certificates'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
-        //
+        return view('admin.certificates.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        //
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'issuer' => 'required|string|max:255',
+            'certificate_number' => 'nullable|string|max:255',
+            'issue_date' => 'nullable|date',
+            'expiry_date' => 'nullable|date|after_or_equal:issue_date',
+            'description' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,pdf|max:2048',
+            'is_active' => 'boolean',
+            'order' => 'nullable|integer',
+        ]);
+
+        $validated['is_active'] = $request->has('is_active');
+
+        if ($request->hasFile('image')) {
+            $validated['image'] = $request->file('image')->store('images/certificates', 'public');
+        }
+
+        Certificate::create($validated);
+
+        return redirect()->route('admin.certificates.index')
+            ->with('success', 'Certificate created successfully.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function show(Certificate $certificate)
     {
-        //
+        return view('admin.certificates.show', compact('certificate'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
+    public function edit(Certificate $certificate)
     {
-        //
+        return view('admin.certificates.edit', compact('certificate'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Certificate $certificate)
     {
-        //
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'issuer' => 'required|string|max:255',
+            'certificate_number' => 'nullable|string|max:255',
+            'issue_date' => 'nullable|date',
+            'expiry_date' => 'nullable|date|after_or_equal:issue_date',
+            'description' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,pdf|max:2048',
+            'is_active' => 'boolean',
+            'order' => 'nullable|integer',
+        ]);
+
+        $validated['is_active'] = $request->has('is_active');
+
+        if ($request->hasFile('image')) {
+            if ($certificate->image) {
+                Storage::disk('public')->delete($certificate->image);
+            }
+            $validated['image'] = $request->file('image')->store('images/certificates', 'public');
+        }
+
+        $certificate->update($validated);
+
+        return redirect()->route('admin.certificates.index')
+            ->with('success', 'Certificate updated successfully.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
+    public function destroy(Certificate $certificate)
     {
-        //
+        if ($certificate->image) {
+            Storage::disk('public')->delete($certificate->image);
+        }
+
+        $certificate->delete();
+
+        return redirect()->route('admin.certificates.index')
+            ->with('success', 'Certificate deleted successfully.');
     }
 }
